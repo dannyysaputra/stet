@@ -10,9 +10,9 @@ const bar = document.getElementById("prepare-progress");
 const TEXT = {
   available: "Ready. Reviews run on this laptop.",
   downloadable: "Not downloaded yet. It is a one-time download of a few GB; Chrome keeps it for every site that uses it.",
-  downloading: "Chrome is downloading it. You can start with an Open project meanwhile.",
-  unavailable: "This computer cannot run it (Chrome reports it unavailable). Use an Open project: the cloud model checks your text after you approve it.",
-  unsupported: "This browser has no built-in model. Use Chrome desktop 139 or newer, or an Open project.",
+  downloading: "Chrome is downloading it. You can start meanwhile: on Check my app, the cloud model can check your text after you approve the list.",
+  unavailable: "This computer cannot run it (Chrome reports it unavailable). On Check my app, the cloud model checks your text after you approve the list.",
+  unsupported: "This browser has no built-in model. Use Chrome desktop 139 or newer, or check with the cloud model on Check my app.",
 };
 
 async function show() {

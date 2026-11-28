@@ -38,3 +38,17 @@ setting, moving the wording guide into `/files/`.
 `npm run build` green. New `check-files` cases for `reviewSummary` (failed never reads as
 clean), mutation-proved. Live check in Chrome with the laptop model present; the
 no-laptop-model path is checked by forcing the status in the browser.
+
+## Slice 4.8: the rest worth doing before the submission (branch `slice/4.8-polish`)
+
+1. Time limit: one model call may take 60 s (`src/timeout.js`, used in `src/ai.js`). A stuck
+   call ends as an error and gives up its place in the queue.
+2. Reasons in plain words (`plainError()` in `src/files/parse.js`); the fix status says when
+   the cloud model wrote a new text.
+3. The cloud model's job is named on `/files/`: a line that links to writing a wording guide
+   from a brief.
+4. One name for the setting on the landing page status; a favicon.
+
+Checked in Chrome against the built site (2026-11-28): with the laptop model's session made
+to hang, the first piece failed at 60 s, the queue moved on, and "Check the failed pieces
+again" then checked 2 of 2 in 5.5 s.

@@ -1,7 +1,8 @@
 // Gate for src/files/parse.js (slice 3.3): your own language files must be read
 // whole, keyed exactly, paired by key, and given a sensible element kind.
 import { readFileSync } from "node:fs";
-import { SCAN_MAX, acceptScan, flatten, kindFromKey, pairFiles, parsePasted, reviewSummary } from "../src/files/parse.js";
+import { SCAN_MAX, acceptScan, flatten, kindFromKey, pairFiles, parsePasted, plainError, reviewSummary } from "../src/files/parse.js";
+import { withTimeout } from "../src/timeout.js";
 
 let failed = 0;
 const fail = (msg) => {
@@ -100,8 +101,34 @@ for (const file of ["src/files/files.js", "src/review/review.js"]) {
   for (const name of noMode(src)) fail(`${file}: ${name}() is called without a mode, so it could fall back to the cloud unseen`);
 }
 
+// The time limit for one model call (slice 4.8): a call that never answers must end
+// as an error, a slow one that answers in time must pass, and so must its own error.
+// (Raced against the gate's own timer, so a limit that never fires is a FAIL line, not a hang.)
+const stuck = await Promise.race([
+  withTimeout(new Promise(() => {}), 30, "too slow").then(
+    () => "resolved",
+    (e) => `${e.name}: ${e.message}`,
+  ),
+  new Promise((r) => setTimeout(() => r("never settled"), 500)),
+]);
+if (stuck !== "TimedOut: too slow") fail(`withTimeout: a call that never answers should time out, got ${stuck}`);
+const intime = await withTimeout(new Promise((r) => setTimeout(() => r("answer"), 10)), 200, "too slow").catch((e) => e.name);
+if (intime !== "answer") fail(`withTimeout: an answer inside the limit should pass, got ${intime}`);
+const own = await withTimeout(Promise.reject(new Error("model error")), 200, "too slow").catch((e) => e.message);
+if (own !== "model error") fail(`withTimeout: the call's own error should pass through, got ${own}`);
+const aiSrc = readFileSync(new URL("../src/ai.js", import.meta.url), "utf8");
+if (!/withTimeout\(\s*model\.generateContent\(request\)/.test(aiSrc)) fail("src/ai.js: the model call is not under the time limit");
+
+// Why a check failed, in plain words: the SDK's text and addresses are not shown.
+const appCheck = plainError("AI: Error fetching from https://example.googleapis.com/v1beta/x:generateContent: [401 ] Firebase App Check token is invalid. (AI/fetch-error).");
+if (/https?:|AI\/|401/.test(appCheck) || !/App Check/.test(appCheck)) fail(`plainError App Check: ${appCheck}`);
+const net = plainError("AI: Error fetching from https://example.googleapis.com/x: Failed to fetch");
+if (/https?:/.test(net) || !/could not be reached/.test(net)) fail(`plainError network: ${net}`);
+if (plainError("The laptop model did not answer in 60 seconds. Check this piece of text again.") !== "The laptop model did not answer in 60 seconds. Check this piece of text again") fail("plainError should keep Stet's own time limit message");
+if (plainError("x".repeat(500)).length !== 140) fail("plainError should cut an unknown message to 140 characters");
+
 if (failed) {
   console.log(`FAIL check-files: ${failed} failure(s).`);
   process.exit(1);
 }
-console.log(`OK check-files: flatten, ${KINDS.length} kind guesses, pairing, pasted lists and scan messages (1 good, 8 refused, 6 bad items, positions kept, cap ${SCAN_MAX}, line breaks flattened) all as expected; failed checks never read as clean; every model call on the two pages names its mode.`);
+console.log(`OK check-files: flatten, ${KINDS.length} kind guesses, pairing, pasted lists and scan messages (1 good, 8 refused, 6 bad items, positions kept, cap ${SCAN_MAX}, line breaks flattened) all as expected; failed checks never read as clean; every model call on the two pages names its mode; a stuck call times out; reasons are in plain words.`);

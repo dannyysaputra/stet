@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stet: check your app</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/src/base.css">
 <script>try{var t=localStorage.getItem("stet-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/src/review/review.css">
@@ -82,6 +83,7 @@
     <label class="one">What is your app? One line helps the check.
       <input id="app-name" type="text" value="My app" maxlength="120">
     </label>
+    <p class="dim">The check follows a starter wording guide. For your own product&#39;s voice, <a href="/review/">write a wording guide from a two-line brief</a>: the cloud model writes it from the brief alone, none of your app&#39;s text is sent, and this page then checks against it.</p>
     <label class="keep"><input id="keep-local" type="checkbox" checked> <span><b>Keep my text on this laptop</b> (recommended). It is read only by the model built into Chrome.</span></label>
     <p id="keep-note" class="dim" hidden>Unticked: the laptop model is still tried first. If it is missing, Stet shows you the exact text and sends it to the cloud model only after you agree.</p>
     <p id="laptop-state" class="dim"></p>
