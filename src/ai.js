@@ -4,6 +4,7 @@
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { firebaseApp, missingConfig } from "./firebase.js";
 import { recordSent } from "./seam.js";
+import { withTimeout } from "./timeout.js";
 import { CapReached, cloudModel, cloudUsedToday, countCloudUse, dailyCloudCap } from "./config.js";
 
 export const MODES = {
@@ -16,6 +17,10 @@ export const MODES = {
 // The SDK requires a model name whenever inCloudParams is given. It comes from
 // Remote Config (src/config.js); the default is the SDK's own for hybrid use.
 const TEXT = { type: "text", languages: ["en"] };
+
+// One call may take this long. A normal laptop call takes about 3 s and the first
+// one after the page opens about 20 s; a call past this limit is taken as stuck.
+const CALL_LIMIT_MS = 60000;
 
 const ai = firebaseApp ? getAI(firebaseApp, { backend: new GoogleAIBackend() }) : null;
 const models = new Map();
@@ -82,7 +87,13 @@ export async function ask(prompt, { mode = "PREFER_ON_DEVICE", schema, image, pu
     const started = performance.now();
     let result;
     try {
-      result = await model.generateContent(request);
+      // A stuck call gives up its place in the queue; the next call on this model
+      // starts a new on-device session, which ends the stuck one.
+      result = await withTimeout(
+        model.generateContent(request),
+        CALL_LIMIT_MS,
+        `The ${mode === "ONLY_ON_DEVICE" ? "laptop model" : "model"} did not answer in ${CALL_LIMIT_MS / 1000} seconds. Check this piece of text again.`,
+      );
     } catch (e) {
       if (mode !== "ONLY_ON_DEVICE") {
         sent("failed, may have reached the cloud");

@@ -117,6 +117,19 @@ export function reviewSummary({ total, found, failed, firstError = "", where = "
   return { progress, heading, none };
 }
 
+/**
+ * Why a check failed, in plain words, for the line after "could not be checked:".
+ * Messages Stet wrote itself pass through; the SDK's are replaced.
+ */
+export function plainError(message) {
+  const m = String(message ?? "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  if (/app check/i.test(m)) return "the cloud model refused this page's request (App Check). Reload the page and check again";
+  if (/did not answer in|cloud limit/i.test(m)) return m;
+  if (/did not return JSON/i.test(m)) return "the model's answer could not be read. Check again";
+  if (/fetch|network|offline/i.test(m)) return "the cloud model could not be reached. Look at your connection and check again";
+  return m.slice(0, 140);
+}
+
 /** A pasted list, one English string per line. Keys are line numbers. */
 export function parsePasted(text) {
   return String(text)

@@ -4,7 +4,7 @@
 import { KIND_NAMES } from "../review/collect.js";
 import { PROBLEM_NAMES, laptopModelStatus, modelCheck, needsNewText, newTextFor, quickCheck, translationCheck, ID_ACCURACY } from "../review/check.js";
 import { buildFixPrompt } from "../review/fix-prompt.js";
-import { acceptScan, marksFor, pairFiles, parsePasted, reviewSummary } from "./parse.js";
+import { acceptScan, marksFor, pairFiles, parsePasted, plainError, reviewSummary } from "./parse.js";
 import { bookmarkletHref } from "../scan/bookmarklet.js";
 import { OPEN, SEALED, canCheckText, projectMode, setProjectMode, textMode } from "../project.js";
 import { onSeamChange } from "../seam.js";
@@ -240,7 +240,7 @@ async function review({ approved = false, retry = false } = {}) {
     const left = done ? Math.round(((spent / done) * (groups.length - done)) / 1000) : null;
     const eta = left === null ? "" : left >= 90 ? `, about ${Math.round(left / 60)} min left` : left >= 5 ? `, about ${Math.ceil(left / 5) * 5} s left` : ", almost done";
     const failed = groups.filter((g) => g.error);
-    const words = reviewSummary({ total: groups.length, found, failed: failed.length, firstError: failed[0]?.error, where: source === "page" ? "on this screen" : "in this text" });
+    const words = reviewSummary({ total: groups.length, found, failed: failed.length, firstError: failed.length ? plainError(failed[0].error) : "", where: source === "page" ? "on this screen" : "in this text" });
     $("progress").textContent = `${
       end
         ? failed.length
@@ -427,6 +427,7 @@ async function writeFix({ cloud = false, skip = new Set() } = {}) {
   $("make-fix").disabled = true;
   $("copy-status").textContent = "";
   let written = 0;
+  let byCloud = 0;
   for (const [n, g] of list.entries()) {
     $("fix-status").textContent = `Writing the new text, ${n + 1} of ${list.length}...`;
     if (g.lang === "id") {
@@ -442,6 +443,7 @@ async function writeFix({ cloud = false, skip = new Set() } = {}) {
       const r = await newTextFor(g, screenName, others, { app: $("app-name").value.trim(), mode: cloud ? textMode() : "ONLY_ON_DEVICE" });
       if (me !== run) return;
       if (r.source === "laptop") written++;
+      if (r.source === "cloud") byCloud++;
       g.next = r.problem && (!r.text || r.text.toLowerCase() === g.text.toLowerCase()) ? "" : r.text;
     } catch (e) {
       g.next = "";
@@ -450,7 +452,7 @@ async function writeFix({ cloud = false, skip = new Set() } = {}) {
   $("fix-prompt").hidden = $("fix-actions").hidden = $("fix-help").hidden = false;
   renderFindings();
   const { lines, missing } = refreshFix();
-  $("fix-status").textContent = `${lines} change${lines === 1 ? "" : "s"}, ready in ${secs(performance.now() - started)}. ${written} new text${written === 1 ? "" : "s"} written on the laptop.${
+  $("fix-status").textContent = `${lines} change${lines === 1 ? "" : "s"}, ready in ${secs(performance.now() - started)}. ${written} new text${written === 1 ? "" : "s"} written on the laptop${byCloud ? `, ${byCloud} by the cloud model after you agreed` : ""}.${
     missing ? ` ${missing} still need${missing === 1 ? "s" : ""} your own words: look for "(write the new text here)" below.` : ""
   }`;
   const copied = await copyFix();
